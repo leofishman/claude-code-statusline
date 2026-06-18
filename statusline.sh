@@ -1,7 +1,7 @@
 #!/bin/sh
-# Statusline para Claude Code (se ejecuta localmente, NO consume tokens del plan).
-# Muestra: carpeta · modelo/esfuerzo · uso del contexto · coste · uso del plan (5h / 7d).
-# Usa python3 (/usr/bin/python3) para parsear el JSON de stdin de forma robusta.
+# Claude Code statusline (runs locally, does NOT consume plan tokens).
+# Displays: folder · model/effort · context usage · cost · plan usage (5h / 7d).
+# Uses python3 (/usr/bin/python3) to robustly parse the JSON from stdin.
 input=$(cat)
 CLAUDE_STATUSLINE_JSON="$input" /usr/bin/python3 - <<'PY'
 import sys, json, time, os
@@ -11,25 +11,25 @@ try:
 except Exception:
     d = {}
 
-# --- colores ANSI ---
+# --- ANSI colors ---
 RESET = "\033[0m"
 BLUE  = "\033[01;34m"
 CYAN  = "\033[0;36m"
 DIM   = "\033[02;37m"
 def by_pct(p):
-    # verde < 50, amarillo < 80, rojo >= 80
+    # green < 50, yellow < 80, red >= 80
     if p is None:   return "\033[0;37m"
     if p < 50:      return "\033[0;32m"
     if p < 80:      return "\033[0;33m"
     return "\033[0;31m"
 
-# Umbrales de "dumb zone" en TOKENS ABSOLUTOS, por modelo.
-# La degradación depende de los tokens reales, no del % de ventana; los modelos
-# más capaces aguantan algo más de contexto antes de despistarse. Se matchea por
-# substring del model.id (p. ej. "claude-opus-4-8" → "opus"). Fable incluido para
-# cuando vuelva a estar disponible.
+# "Dumb zone" thresholds in ABSOLUTE TOKENS, per model.
+# Degradation depends on actual token count, not window %; more capable models
+# tolerate slightly more context before getting confused. Matched by
+# model.id substring (e.g. "claude-opus-4-8" → "opus"). Fable included for
+# when it becomes available again.
 CTX_THRESHOLDS = (
-    # (substring de model.id, amarillo, rojo)
+    # (model.id substring, yellow, red)
     ("fable",  150_000, 350_000),
     ("opus",   150_000, 300_000),
     ("sonnet", 120_000, 250_000),
@@ -45,14 +45,14 @@ def ctx_thresholds(model_id):
     return CTX_DEFAULT
 
 def ctx_color(used_tok, yellow, red):
-    # verde < amarillo, amarillo < rojo, rojo por encima
+    # green < yellow, yellow < red, red above
     if used_tok is None:   return "\033[0;37m"
     if used_tok < yellow:  return "\033[0;32m"
     if used_tok < red:     return "\033[0;33m"
     return "\033[0;31m"
 
 def ctx_bar(p, color, width=10):
-    # la barra se llena según el % de ventana; el color lo pasa quien la llama
+    # bar fills based on window %; color is passed by the caller
     p = max(0.0, min(100.0, float(p)))
     eighths = round(p / 100.0 * width * 8)
     full, rem = eighths // 8, eighths % 8
@@ -78,13 +78,13 @@ def reset_in(ts):
         return ""
     delta = int(ts) - int(time.time())
     if delta <= 0:
-        return "ya"
+        return "done"
     h, m = delta // 3600, (delta % 3600) // 60
     return f"{h}h{m:02d}m" if h else f"{m}m"
 
 parts = []
 
-# --- carpeta (cwd con ~, acortada si es muy larga) ---
+# --- folder (cwd with ~, shortened if too long) ---
 cwd = d.get("cwd") or d.get("workspace", {}).get("current_dir") or os.getcwd()
 home = os.path.expanduser("~")
 if cwd.startswith(home):
@@ -94,7 +94,7 @@ if len(cwd) > 28:
     cwd = "…/" + "/".join(segs[-2:]) if len(segs) > 2 else cwd
 parts.append(f"{BLUE}{cwd}{RESET}")
 
-# --- modelo · esfuerzo (+ ⚡ si fast mode) ---
+# --- model · effort (+ ⚡ if fast mode) ---
 model = (d.get("model") or {}).get("display_name")
 if model:
     effort = (d.get("effort") or {}).get("level")
@@ -103,7 +103,7 @@ if model:
         tag += "⚡"
     parts.append(f"{CYAN}{tag}{RESET}")
 
-# --- uso de contexto (color por tokens absolutos, umbral según modelo) ---
+# --- context usage (color by absolute tokens, threshold per model) ---
 cw = d.get("context_window") or {}
 pct = cw.get("used_percentage")
 size = cw.get("context_window_size")
@@ -114,7 +114,7 @@ if pct is not None:
     tok_str = f" {human(used_tok)}/{human(size)}" if used_tok is not None else ""
     parts.append(f"{DIM}ctx{RESET} {ctx_bar(pct, col)} {col}{pct:.0f}%{RESET}{DIM}{tok_str}{RESET}")
 
-# --- coste de la sesión (+ líneas añadidas/borradas) ---
+# --- session cost (+ lines added/removed) ---
 cost_d = d.get("cost") or {}
 cost = cost_d.get("total_cost_usd")
 if cost is not None:
@@ -125,7 +125,7 @@ if cost is not None:
         seg += f" +{added}/-{removed}"
     parts.append(f"{DIM}{seg}{RESET}")
 
-# --- uso del plan (rate limits) ---
+# --- plan usage (rate limits) ---
 rl = d.get("rate_limits") or {}
 plan_bits = []
 for key, label in (("five_hour", "5h"), ("seven_day", "7d")):

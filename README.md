@@ -1,4 +1,4 @@
-# claude-code-statusline
+# claude code statusline
 
 A compact, information-dense status line for [Claude Code](https://claude.com/claude-code) that focuses on the two things that actually matter while you work: **how full your context window is** and **how much of your plan you've used**.
 

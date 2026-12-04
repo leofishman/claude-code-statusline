@@ -1,5 +1,11 @@
 # claude code statusline
 
+![POSIX sh](https://img.shields.io/badge/shell-POSIX%20sh-4EAA25?logo=gnubash&logoColor=white)
+![Python 3](https://img.shields.io/badge/parses%20with-python3-3776AB?logo=python&logoColor=white)
+[![For Claude Code](https://img.shields.io/badge/for-Claude%20Code-D97757?logo=anthropic&logoColor=white)](https://claude.com/claude-code)
+![Status: active](https://img.shields.io/badge/status-active-2EA44F)
+![License: not set](https://img.shields.io/badge/license-not%20set-lightgrey)
+
 A compact, information-dense status line for [Claude Code](https://claude.com/claude-code) that focuses on the two things that actually matter while you work: **how full your context window is** and **how much of your plan you've used**.
 
 The headline feature: the context bar is colored by **absolute token count with per-model thresholds**, not by a flat percentage — because model quality degrades with the number of tokens in context (the "dumb zone"), and a fixed percentage means a wildly different token load on a 1M-window model vs a 200K one.

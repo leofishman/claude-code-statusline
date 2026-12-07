@@ -151,13 +151,24 @@ for key, label in (("five_hour", "5h"), ("seven_day", "7d")):
     if wp is None:
         continue
     ts = w.get("resets_at")
-    r = reset_in(ts)
-    # 5h window: also the local clock time of the reset
-    at = time.strftime("@%H:%M", time.localtime(int(ts))) if ts and key == "five_hour" and r != "done" else ""
-    r = f"↻{r}{at}" if r else ""
-    plan_bits.append(f"{by_pct(wp)}{label} {wp:.0f}%{r}{RESET}")
+    r = ""
+    if ts:
+        delta = int(ts) - int(time.time())
+        lt = time.localtime(int(ts))
+        if delta <= 0:
+            r = "done"
+        elif key == "five_hour":
+            # countdown plus the local clock time of the reset
+            r = f"{reset_in(ts)} ({time.strftime('%H:%M', lt)})"
+        else:
+            # long window: weekday and time instead of a 100h+ countdown
+            r = f"{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][lt.tm_wday]} {time.strftime('%H:%M', lt)}"
+    seg = f"{label} {wp:.0f}%"
+    if r:
+        seg += f" {DIM}↻ {r}{RESET}"
+    plan_bits.append(f"{by_pct(wp)}{seg}{RESET}")
 if plan_bits:
-    parts.append(" ".join(plan_bits))
+    parts.extend(plan_bits)
 
 sys.stdout.write(f" {DIM}│{RESET} ".join(parts))
 PY

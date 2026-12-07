@@ -11,7 +11,7 @@ A compact, information-dense status line for [Claude Code](https://claude.com/cl
 The headline feature: the context bar is colored by **absolute token count with per-model thresholds**, not by a flat percentage — because model quality degrades with the number of tokens in context (the "dumb zone"), and a fixed percentage means a wildly different token load on a 1M-window model vs a 200K one.
 
 ```
-~/projects/foo main* │ Opus 4.8·xhigh │ ctx ██▌░░░░░░░ 25% 250k/1M │ $0.42 +156/-23 │ 5h 12%↻2h49m@17:30 7d 42%↻27h39m
+~/projects/foo main* │ Opus 4.8·xhigh │ ctx ██▌░░░░░░░ 25% 250k/1M │ $0.42 +156/-23 │ 5h 12% ↻ 2h49m (17:30) │ 7d 42% ↻ Fri 15:00
 ```
 
 ## What it shows
@@ -22,7 +22,7 @@ Left to right, separated by `│`:
 - **`Opus 4.8·xhigh`** — model and effort level (`⚡` appended in fast mode).
 - **`ctx ██▌░░░░░░░ 25% 250k/1M`** — context usage. The bar **fills by % of the window** (so you see headroom) but is **colored by absolute tokens** (so it warns about quality, not just space). Sub-block characters (`▏▎▍▌▋▊▉`) give precision even at low percentages.
 - **`$0.42 +156/-23`** — session cost in USD, plus lines added/removed (only shown when non-zero).
-- **`5h 12%↻2h49m@17:30 7d 42%↻27h39m`** — plan usage: the 5-hour and 7-day rate-limit windows, each with a percentage and a countdown to reset (`↻`).
+- **`5h 12% ↻ 2h49m (17:30) │ 7d 42% ↻ Fri 15:00`** — plan usage: the 5-hour and 7-day rate-limit windows, each with a percentage and a countdown to reset (`↻`).
 
 All of this is rendered locally — the status line **does not consume any plan tokens**.
 

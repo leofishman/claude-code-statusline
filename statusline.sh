@@ -92,6 +92,16 @@ if cwd.startswith(home):
 if len(cwd) > 28:
     segs = cwd.split("/")
     cwd = "…/" + "/".join(segs[-2:]) if len(segs) > 2 else cwd
+# git branch (+ * if the tree has uncommitted changes)
+try:
+    import subprocess
+    cdir = d.get("cwd") or d.get("workspace", {}).get("current_dir") or os.getcwd()
+    br = subprocess.run(["git", "-C", cdir, "branch", "--show-current"], capture_output=True, text=True, timeout=1).stdout.strip()
+    if br:
+        dirty = subprocess.run(["git", "-C", cdir, "status", "--porcelain", "-uno"], capture_output=True, text=True, timeout=1).stdout.strip()
+        cwd += f" {CYAN}{br}{'*' if dirty else ''}"
+except Exception:
+    pass
 parts.append(f"{BLUE}{cwd}{RESET}")
 
 # --- model · effort (+ ⚡ if fast mode) ---

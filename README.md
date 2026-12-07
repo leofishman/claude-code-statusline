@@ -11,7 +11,7 @@ A compact, information-dense status line for [Claude Code](https://claude.com/cl
 The headline feature: the context bar is colored by **absolute token count with per-model thresholds**, not by a flat percentage — because model quality degrades with the number of tokens in context (the "dumb zone"), and a fixed percentage means a wildly different token load on a 1M-window model vs a 200K one.
 
 ```
-~/projects/foo │ Opus 4.8·xhigh │ ctx ██▌░░░░░░░ 25% 250k/1M │ $0.42 +156/-23 │ 5h 12%↻2h49m@17:30 7d 42%↻27h39m
+~/projects/foo main* │ Opus 4.8·xhigh │ ctx ██▌░░░░░░░ 25% 250k/1M │ $0.42 +156/-23 │ 5h 12%↻2h49m@17:30 7d 42%↻27h39m
 ```
 
 ## What it shows

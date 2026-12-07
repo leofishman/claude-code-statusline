@@ -108,7 +108,14 @@ cw = d.get("context_window") or {}
 pct = cw.get("used_percentage")
 size = cw.get("context_window_size")
 if pct is not None:
-    used_tok = (pct / 100.0) * size if size else None
+    # Real tokens from current_usage: context_window_size may not match the
+    # window used_percentage is computed over (seen 2026-12: size=1M while the
+    # % was over 400k, so the bar showed 160k instead of 64k).
+    cu = cw.get("current_usage") or {}
+    real = sum(cu.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    if real and pct:
+        size = real * 100.0 / pct  # window implied by the %
+    used_tok = real if real else ((pct / 100.0) * size if size else None)
     yellow, red = ctx_thresholds((d.get("model") or {}).get("id"))
     col = ctx_color(used_tok, yellow, red)
     tok_str = f" {human(used_tok)}/{human(size)}" if used_tok is not None else ""
@@ -133,8 +140,11 @@ for key, label in (("five_hour", "5h"), ("seven_day", "7d")):
     wp = w.get("used_percentage")
     if wp is None:
         continue
-    r = reset_in(w.get("resets_at"))
-    r = f"↻{r}" if r else ""
+    ts = w.get("resets_at")
+    r = reset_in(ts)
+    # 5h window: also the local clock time of the reset
+    at = time.strftime("@%H:%M", time.localtime(int(ts))) if ts and key == "five_hour" and r != "done" else ""
+    r = f"↻{r}{at}" if r else ""
     plan_bits.append(f"{by_pct(wp)}{label} {wp:.0f}%{r}{RESET}")
 if plan_bits:
     parts.append(" ".join(plan_bits))

@@ -27,7 +27,7 @@ MUTATING = {"up", "down", "start", "stop", "restart", "rm", "kill", "exec", "run
 
 
 def block(reason):
-    print(f"Bloqueado por qd-guard: {reason}", file=sys.stderr)
+    print(f"Blocked by qd-guard: {reason}", file=sys.stderr)
     sys.exit(2)
 
 
@@ -71,8 +71,8 @@ def check_bash(cmd, cwd):
         tokens = text.split()
     verbs = {t.strip(";&|()") for t in tokens} & MUTATING
     if verbs:
-        block(f"el comando cambia un proyecto compose protegido ({', '.join(sorted(set(hit)))}; "
-              f"{', '.join(sorted(verbs))}). Se toca solo con pedido de Leo.")
+        block(f"the command changes a protected compose project ({', '.join(sorted(set(hit)))}; "
+              f"{', '.join(sorted(verbs))}). Only on the owner's explicit request.")
 
 
 def main():
@@ -83,7 +83,7 @@ def main():
     if tool in WRITE_TOOLS:
         path = inp.get("file_path") or inp.get("notebook_path") or ""
         if not path or not inside_root(path, cwd):
-            block(f"{tool} fuera de {ROOT} ({path or 'sin ruta'}).")
+            block(f"{tool} outside {ROOT} ({path or 'no path'}).")
     elif tool == "Bash":
         check_bash(inp.get("command", ""), cwd)
     sys.exit(0)

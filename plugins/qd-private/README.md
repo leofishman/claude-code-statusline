@@ -1,7 +1,7 @@
 # qd-private
 
-Esqueleto para las piezas privadas del stack de Quebracho Digital (subagentes,
-skills y hooks que no van en `qd-base`). Todavía está vacío.
+Skeleton for the private pieces of Quebracho Digital's agent stack (subagents,
+skills and hooks that do not belong in `qd-base`). Empty for now.
 
-Nada de secretos acá tampoco: las claves van en variables de entorno de cada
-máquina, nunca en el repo.
+No secrets here either: keys live in each machine's environment, never in the
+repository.

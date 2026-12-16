@@ -1,15 +1,28 @@
 # qd-stack
 
-Marketplace de plugins de Claude Code con las piezas del stack de agentes
-de Quebracho Digital.
+A Claude Code plugin marketplace with the pieces of Quebracho Digital's agent stack.
 
-- `plugins/qd-base/`: lo compartido por todas las máquinas (traspaso y `/clear`
-  en tmux, marcas de quieta, guard de escritura y staging).
-- `plugins/qd-private/`: esqueleto para lo privado.
-- `machine.env.example`: las variables de cada máquina; se copia a
-  `machine.env`, que no se commitea.
+- `plugins/qd-base/`: what every machine shares: idle marks for sessions in tmux
+  (`qd-idle-hook`), `qd-clear` to clear a session after it writes its handoff,
+  and `qd-guard`, a write and staging guard each machine turns on itself.
+  Its README has the details, the variables and how to test it.
+- `plugins/qd-private/`: skeleton for the private pieces; empty for now.
+- `machine.env.example`: the per-machine variables; copy it to `machine.env`,
+  which is not committed.
+- `CLAUDE.md`: instructions for agents working on this repository.
 
-Instalar desde un clon local:
+## Requirements
 
-    claude plugin marketplace add <ruta del clon>
-    claude plugin install qd-base@qd-stack
+bash, tmux and python3 on each machine; shellcheck for development.
+
+## Install
+
+```
+claude plugin marketplace add <path of the repository>
+claude plugin install qd-base@qd-stack
+```
+
+## How to test
+
+See "How to test" in `plugins/qd-base/README.md`: a quick run against `cat`
+in tmux, and a run against a real Claude Code session.

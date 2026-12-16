@@ -32,7 +32,9 @@ file="$handoff_dir/${slug}-$(date +%Y%m%d-%H%M%S).md"
 fail() {
   local msg="qd-clear $target: $1"
   echo "$msg" >&2
-  [[ -n ${QD_NOTIFY:-} ]] && "$QD_NOTIFY" "$msg" || true
+  if [[ -n ${QD_NOTIFY:-} ]]; then
+    "$QD_NOTIFY" "$msg" || true  # un aviso que falla no cambia el resultado
+  fi
   exit 1
 }
 

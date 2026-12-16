@@ -1,5 +1,5 @@
 {
-  "description": "Marks the session in this tmux pane idle when it stops answering, and busy when a prompt arrives, for qd-clear. Outside tmux it does nothing.",
+  "description": "qd-idle-hook marks the session in this tmux pane idle when it stops answering and busy when a prompt arrives, for qd-clear. qd-ctx-hook starts qd-clear, once per session, when the status line reports the context over its threshold. Outside tmux both do nothing.",
   "hooks": {
     "Stop": [
       {
@@ -8,6 +8,11 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/qd-idle-hook\" stop",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/qd-ctx-hook\"",
+            "timeout": 10
           }
         ]
       }

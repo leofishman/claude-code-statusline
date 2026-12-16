@@ -1,0 +1,144 @@
+#!/usr/bin/env -S python3 -I
+"""qd-ctx-hook: Stop hook that starts qd-clear when the session's context is too big.
+
+The status line (claude-code-statusline's statusline.sh) writes, for each session
+running in tmux, a small JSON file in QD_CTX_DIR (default ~/.local/state/qd/ctx)
+named <session_id>.json: the tokens in context and the model's red threshold.
+
+At Stop, neither the hook's input nor the transcript has the final answer's
+token count yet, and the status line rewrites its file a few seconds later. So
+the hook only starts a detached check and returns at once. The check waits up to
+QD_CTX_WAIT seconds (default 20) for the status line to rewrite the file after
+this Stop, then compares its tokens (or the transcript's, if larger) with the
+threshold. When they reach it, it starts qd-clear for this tmux pane, once per
+session.
+
+  QD_CTX_THRESHOLD  tokens; overrides the status line's threshold (e.g. for tests)
+  QD_AUTO_CLEAR=0   turns the automatic clear off
+  QD_CTX_DEBUG=1    logs each check's numbers to $QD_CTX_DIR/debug.log
+  QD_CTX_DIR, QD_STATE_DIR, QD_HANDOFF_DIR  as in qd-clear (see README)
+
+Outside tmux, without the status line's file, or once qd-clear was started for
+this session, it does nothing. It never blocks the stop: it always exits 0.
+/clear starts a new session id, so the once-per-session lock does not hold the
+next session back.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+CTX_DIR = os.environ.get("QD_CTX_DIR") or os.path.join(HOME, ".local/state/qd/ctx")
+STATE_DIR = os.environ.get("QD_STATE_DIR") or os.path.join(HOME, ".local/state/qd/idle")
+HANDOFF_DIR = os.environ.get("QD_HANDOFF_DIR") or os.path.join(HOME, ".local/state/qd/handoff")
+QD_CLEAR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "qd-clear")
+WAIT = int(os.environ.get("QD_CTX_WAIT", "20") or 20)
+KEEP_DAYS = 7
+
+
+def prune(directory, prefix, suffix):
+    """Delete this hook's old files, so the state folders do not grow forever."""
+    limit = time.time() - KEEP_DAYS * 86400
+    try:
+        for name in os.listdir(directory):
+            path = os.path.join(directory, name)
+            if name.startswith(prefix) and name.endswith(suffix) and os.path.getmtime(path) < limit:
+                os.remove(path)
+    except OSError:
+        pass
+
+
+def transcript_tokens(path, tail=512 * 1024):
+    """Context tokens of the last main-thread answer in the transcript, or None."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - tail))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        usage = (entry.get("message") or {}).get("usage") if entry.get("type") == "assistant" else None
+        if usage and not entry.get("isSidechain"):
+            return sum(usage.get(k) or 0 for k in
+                       ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    return None
+
+
+def check(pane, sid, transcript, stopped_at):
+    """Detached: wait for the status line's fresh numbers, then start qd-clear if needed."""
+    ctx_file = os.path.join(CTX_DIR, sid + ".json")
+    deadline = time.time() + WAIT
+    while time.time() < deadline:
+        try:
+            if os.path.getmtime(ctx_file) >= stopped_at:
+                break
+        except OSError:
+            pass
+        time.sleep(1)
+    try:
+        with open(ctx_file) as f:
+            ctx = json.load(f)
+    except (OSError, ValueError):
+        return
+    counts = [n for n in (ctx.get("used_tokens"), transcript_tokens(transcript)) if isinstance(n, (int, float))]
+    used = max(counts) if counts else None
+    override = os.environ.get("QD_CTX_THRESHOLD", "")
+    threshold = int(override) if override.isdigit() else ctx.get("red_tokens")
+    if os.environ.get("QD_CTX_DEBUG"):
+        with open(os.path.join(CTX_DIR, "debug.log"), "a") as f:
+            f.write(f"{time.strftime('%H:%M:%S')} {sid[:8]} status_line={ctx.get('used_tokens')} "
+                    f"used={used} threshold={threshold}\n")
+    if not isinstance(used, (int, float)) or not isinstance(threshold, (int, float)) or used < threshold:
+        return
+
+    os.makedirs(STATE_DIR, exist_ok=True)
+    os.makedirs(HANDOFF_DIR, exist_ok=True)
+    lock = os.path.join(STATE_DIR, f"clear-{sid}")
+    try:  # once per session: the lock is created atomically, or someone has it
+        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+    except FileExistsError:
+        return
+    prune(STATE_DIR, "clear-", "")
+    prune(CTX_DIR, "", ".json")
+    prune(HANDOFF_DIR, "qd-clear-", ".log")
+    with open(os.path.join(HANDOFF_DIR, f"qd-clear-{sid}.log"), "a") as log:
+        log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} context {used:.0f} >= {threshold} tokens; "
+                  f"starting qd-clear {pane}\n")
+        log.flush()
+        subprocess.run([QD_CLEAR, pane], stdin=subprocess.DEVNULL, stdout=log, stderr=log, check=False)
+
+
+def main():
+    pane = os.environ.get("TMUX_PANE")
+    if not pane or os.environ.get("QD_AUTO_CLEAR", "1") == "0":
+        return
+    try:
+        data = json.load(sys.stdin)
+    except ValueError:
+        return
+    sid = "".join(c for c in str(data.get("session_id") or "") if c.isalnum() or c in "-_")
+    if not sid:
+        return
+    # Hand the check to a detached copy of this script and return: the Stop is not held.
+    subprocess.Popen([sys.executable, "-I", os.path.realpath(__file__), "--check", pane, sid,
+                      str(data.get("transcript_path") or ""), str(time.time() - 1)],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True, close_fds=True)
+
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) == 6 and sys.argv[1] == "--check":
+            check(sys.argv[2], sys.argv[3], sys.argv[4], float(sys.argv[5]))
+        else:
+            main()
+    except Exception as exc:  # a hook that fails must not get in the session's way
+        print(f"qd-ctx-hook: {exc}", file=sys.stderr)
+    sys.exit(0)

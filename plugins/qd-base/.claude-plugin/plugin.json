@@ -1,0 +1,9 @@
+{
+  "name": "qd-base",
+  "version": "0.1.0",
+  "description": "Shared pieces of Quebracho Digital's agent stack: idle marks for sessions in tmux (qd-idle-hook), qd-clear to clear a session after it writes its handoff, and a write/staging guard (qd-guard).",
+  "author": {
+    "name": "Quebracho Digital"
+  },
+  "keywords": ["tmux", "handoff", "clear", "guard"]
+}

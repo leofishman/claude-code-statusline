@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# qd-idle-hook: marca si la sesión de Claude Code en este pane de tmux está quieta.
+#   Stop             -> qd-idle-hook stop    (terminó de responder: quieta)
+#   UserPromptSubmit -> qd-idle-hook prompt  (empezó un turno: ocupada)
+# Fuera de tmux no hace nada.
+[[ -n ${TMUX_PANE:-} ]] || exit 0
+dir=${QD_STATE_DIR:-$HOME/.local/state/qd/idle}
+mkdir -p "$dir"
+marker="$dir/${TMUX_PANE#%}"
+case ${1:-} in
+  stop)   touch "$marker" ;;
+  prompt) rm -f "$marker" ;;
+esac
+exit 0

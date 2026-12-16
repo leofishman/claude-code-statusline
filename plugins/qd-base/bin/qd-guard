@@ -1,0 +1,93 @@
+#!/usr/bin/env -S python3 -I
+"""qd-guard: PreToolUse guard for an agent machine.
+
+- Write/Edit/MultiEdit/NotebookEdit: only inside QD_ROOT (default /srv/qd);
+  paths are resolved, so `..` and symlinks cannot escape.
+- Bash: blocks docker / docker compose commands that change a protected compose
+  project. The projects are read from the file named by QD_GUARD_PROJECTS
+  (default $QD_ROOT/agent/guard-projects.txt): one marker per line, a compose
+  project name or a path of its compose files; `#` starts a comment. Read-only
+  verbs (ps, logs, ...) pass. Without that file, no project is protected.
+Exit 2 with a reason on stderr blocks the call; exit 0 lets it through.
+Not registered in hooks.json: a machine turns it on in its own settings.json.
+"""
+import json
+import os
+import re
+import shlex
+import sys
+
+ROOT = os.path.realpath(os.environ.get("QD_ROOT") or "/srv/qd")
+PROJECTS = os.environ.get("QD_GUARD_PROJECTS") or os.path.join(ROOT, "agent", "guard-projects.txt")
+WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
+MUTATING = {"up", "down", "start", "stop", "restart", "rm", "kill", "exec", "run",
+            "build", "pull", "push", "create", "cp", "pause", "unpause", "scale",
+            "rmi", "prune", "update", "rename", "commit", "attach", "watch",
+            "volume", "network"}
+
+
+def block(reason):
+    print(f"Bloqueado por qd-guard: {reason}", file=sys.stderr)
+    sys.exit(2)
+
+
+def load_markers():
+    try:
+        with open(PROJECTS) as f:
+            lines = f.readlines()
+    except FileNotFoundError:
+        return []
+    markers = []
+    for line in lines:
+        line = line.split("#", 1)[0].strip()
+        if line:
+            markers.append(os.path.expanduser(line))
+    return markers
+
+
+def inside_root(path, cwd):
+    if not os.path.isabs(path):
+        path = os.path.join(cwd or "/", path)
+    real = os.path.realpath(path)
+    return real == ROOT or real.startswith(ROOT + "/")
+
+
+def check_bash(cmd, cwd):
+    if not re.search(r"\b(docker|docker-compose|podman)\b", cmd):
+        return
+    markers = load_markers()
+    if not markers:
+        return
+    home = os.path.expanduser("~")
+    text = cmd.replace("~", home).replace("${HOME}", home).replace("$HOME", home)
+    hit = [m for m in markers if m in text]
+    real_cwd = os.path.realpath(cwd) if cwd else ""
+    hit += [m for m in markers if m.startswith("/") and real_cwd.startswith(os.path.realpath(m))]
+    if not hit:
+        return
+    try:
+        tokens = shlex.split(text, posix=True)
+    except ValueError:
+        tokens = text.split()
+    verbs = {t.strip(";&|()") for t in tokens} & MUTATING
+    if verbs:
+        block(f"el comando cambia un proyecto compose protegido ({', '.join(sorted(set(hit)))}; "
+              f"{', '.join(sorted(verbs))}). Se toca solo con pedido de Leo.")
+
+
+def main():
+    data = json.load(sys.stdin)
+    tool = data.get("tool_name", "")
+    inp = data.get("tool_input") or {}
+    cwd = data.get("cwd", "")
+    if tool in WRITE_TOOLS:
+        path = inp.get("file_path") or inp.get("notebook_path") or ""
+        if not path or not inside_root(path, cwd):
+            block(f"{tool} fuera de {ROOT} ({path or 'sin ruta'}).")
+    elif tool == "Bash":
+        check_bash(inp.get("command", ""), cwd)
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

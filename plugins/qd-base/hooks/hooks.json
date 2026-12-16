@@ -1,0 +1,27 @@
+{
+  "description": "Marks the session in this tmux pane idle when it stops answering, and busy when a prompt arrives, for qd-clear. Outside tmux it does nothing.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/qd-idle-hook\" stop",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/qd-idle-hook\" prompt",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

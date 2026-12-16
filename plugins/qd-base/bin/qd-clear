@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# qd-clear: limpia el contexto de una sesión de Claude Code que corre en tmux,
+# pidiéndole antes que deje su propio traspaso (handoff).
+#
+#   qd-clear <destino-tmux> [segundos]      p. ej.  qd-clear qd-agent   o   qd-clear 3:1
+#
+# Pasos:
+#   1. espera a que la sesión esté quieta (no corta un turno a la mitad)
+#   2. le pide que escriba el traspaso en un archivo
+#   3. espera el archivo y que la sesión termine de responder
+#   4. manda /clear
+#   5. le pide que lea el traspaso y siga
+# Si el traspaso no llega a tiempo, NO limpia y avisa.
+#
+# Necesita el hook qd-idle-hook (ver README). Variables opcionales:
+#   QD_HANDOFF_DIR  dónde guardar los traspasos (def. ~/.local/state/qd/handoff)
+#   QD_STATE_DIR    marcas de "quieta"           (def. ~/.local/state/qd/idle)
+#   QD_NOTIFY       comando para avisar si falla  (recibe el mensaje como $1)
+set -euo pipefail
+
+target=${1:?"uso: qd-clear <destino-tmux> [segundos]"}
+timeout=${2:-600}
+handoff_dir=${QD_HANDOFF_DIR:-$HOME/.local/state/qd/handoff}
+state_dir=${QD_STATE_DIR:-$HOME/.local/state/qd/idle}
+mkdir -p "$handoff_dir" "$state_dir"
+
+pane=$(tmux display-message -p -t "$target" '#{pane_id}') || { echo "qd-clear: no existe $target en tmux" >&2; exit 1; }
+marker="$state_dir/${pane#%}"
+slug=$(printf '%s' "$target" | tr -c 'A-Za-z0-9_-' '-')
+file="$handoff_dir/${slug}-$(date +%Y%m%d-%H%M%S).md"
+
+fail() {
+  local msg="qd-clear $target: $1"
+  echo "$msg" >&2
+  [[ -n ${QD_NOTIFY:-} ]] && "$QD_NOTIFY" "$msg" || true
+  exit 1
+}
+
+say() {  # escribe un mensaje en la sesión y lo envía
+  tmux send-keys -t "$pane" -l -- "$1"
+  sleep 0.3
+  tmux send-keys -t "$pane" Enter
+}
+
+wait_until() {  # wait_until <segundos> <condición…>
+  local limit=$(( $(date +%s) + $1 )); shift
+  until "$@"; do
+    (( $(date +%s) < limit )) || return 1
+    sleep 2
+  done
+}
+
+idle()            { [[ -e $marker ]]; }
+idle_since()      { [[ -e $marker && $(stat -c %Y "$marker") -ge $1 ]]; }
+handoff_ready()   { [[ -s $file ]] && idle_since "$sent"; }
+
+wait_until "$timeout" idle || fail "la sesión no quedó quieta en ${timeout}s, no limpio"
+
+sent=$(date +%s)
+say "Se viene un /clear. Antes, escribí el traspaso en $file: qué estabas haciendo, qué quedó hecho, qué falta, decisiones tomadas y archivos tocados. Solo escribí ese archivo y terminá."
+rm -f "$marker"  # solo cuenta la marca que deje la respuesta a este pedido
+
+wait_until "$timeout" handoff_ready || fail "no apareció el traspaso en ${timeout}s ($file), no limpio"
+
+say "/clear"
+sleep 3
+say "Leé el traspaso en $file y seguí desde ahí."
+echo "$file"

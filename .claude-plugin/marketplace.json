@@ -1,0 +1,21 @@
+{
+  "name": "qd-stack",
+  "description": "Quebracho Digital's agent stack: the pieces every machine shares, and a private part.",
+  "owner": {
+    "name": "Quebracho Digital"
+  },
+  "plugins": [
+    {
+      "name": "qd-base",
+      "description": "Shared pieces: idle marks for sessions in tmux, qd-clear to clear a session after it writes its handoff, and a write/staging guard.",
+      "source": "./plugins/qd-base",
+      "version": "0.1.0"
+    },
+    {
+      "name": "qd-private",
+      "description": "Private pieces of Quebracho Digital's stack. Skeleton for now.",
+      "source": "./plugins/qd-private",
+      "version": "0.1.0"
+    }
+  ]
+}

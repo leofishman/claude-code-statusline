@@ -130,6 +130,22 @@ if pct is not None:
     col = ctx_color(used_tok, yellow, red)
     tok_str = f" {human(used_tok)}/{human(size)}" if used_tok is not None else ""
     parts.append(f"{DIM}ctx{RESET} {ctx_bar(pct, col)} {col}{pct:.0f}%{RESET}{DIM}{tok_str}{RESET}")
+    # For qd-base's qd-ctx-hook: inside tmux, leave this session's context and
+    # red threshold in QD_CTX_DIR, so a Stop hook can start qd-clear past it.
+    sid = "".join(c for c in str(d.get("session_id") or "") if c.isalnum() or c in "-_")
+    if os.environ.get("TMUX_PANE") and sid and used_tok is not None:
+        try:
+            cdir = os.environ.get("QD_CTX_DIR") or os.path.expanduser("~/.local/state/qd/ctx")
+            os.makedirs(cdir, exist_ok=True)
+            tmp = os.path.join(cdir, f".{sid}.tmp")
+            with open(tmp, "w") as f:
+                json.dump({"session_id": sid, "pane": os.environ["TMUX_PANE"],
+                           "used_tokens": int(used_tok), "red_tokens": red,
+                           "used_percentage": pct, "model": (d.get("model") or {}).get("id"),
+                           "at": int(time.time())}, f)
+            os.replace(tmp, os.path.join(cdir, sid + ".json"))
+        except Exception:
+            pass
 
 # --- session cost (+ lines added/removed) ---
 cost_d = d.get("cost") or {}

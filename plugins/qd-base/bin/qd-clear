@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# qd-clear: clears the context of a Claude Code session running in tmux,
+# after asking it to write its own handoff.
+#
+#   qd-clear <tmux-target> [seconds]      e.g.  qd-clear qd-agent   or   qd-clear 3:1
+#
+# Steps:
+#   1. wait until the session is idle (never cut a turn in half)
+#   2. ask it to write the handoff to a file
+#   3. wait for the file and for the session to finish answering
+#   4. send /clear
+#   5. ask it to read the handoff and carry on
+# If the handoff does not arrive in time, it does NOT clear, and it reports why.
+#
+# Needs the qd-idle-hook hook (see README). Optional variables:
+#   QD_HANDOFF_DIR  where handoffs are written (default ~/.local/state/qd/handoff)
+#   QD_STATE_DIR    idle marks                 (default ~/.local/state/qd/idle)
+#   QD_NOTIFY       command run on failure     (gets the message as $1)
+set -euo pipefail
+
+target=${1:?"usage: qd-clear <tmux-target> [seconds]"}
+timeout=${2:-600}
+handoff_dir=${QD_HANDOFF_DIR:-$HOME/.local/state/qd/handoff}
+state_dir=${QD_STATE_DIR:-$HOME/.local/state/qd/idle}
+mkdir -p "$handoff_dir" "$state_dir"
+
+pane=$(tmux display-message -p -t "$target" '#{pane_id}') || { echo "qd-clear: no tmux target $target" >&2; exit 1; }
+marker="$state_dir/${pane#%}"
+slug=$(printf '%s' "$target" | tr -c 'A-Za-z0-9_-' '-')
+file="$handoff_dir/${slug}-$(date +%Y%m%d-%H%M%S).md"
+
+fail() {
+  local msg="qd-clear $target: $1"
+  echo "$msg" >&2
+  if [[ -n ${QD_NOTIFY:-} ]]; then
+    "$QD_NOTIFY" "$msg" || true  # a notifier that fails does not change the result
+  fi
+  exit 1
+}
+
+say() {  # type a message into the session and send it
+  tmux send-keys -t "$pane" -l -- "$1"
+  sleep 0.3
+  tmux send-keys -t "$pane" Enter
+}
+
+wait_until() {  # wait_until <seconds> <condition…>
+  local limit=$(( $(date +%s) + $1 )); shift
+  until "$@"; do
+    (( $(date +%s) < limit )) || return 1
+    sleep 2
+  done
+}
+
+idle()            { [[ -e $marker ]]; }
+idle_since()      { [[ -e $marker && $(stat -c %Y "$marker") -ge $1 ]]; }
+handoff_ready()   { [[ -s $file ]] && idle_since "$sent"; }
+
+wait_until "$timeout" idle || fail "the session was not idle within ${timeout}s; not clearing"
+
+sent=$(date +%s)
+say "A /clear is coming. Before it, write the handoff to $file: what you were doing, what is done, what is left, decisions taken and files touched. Write only that file, then stop."
+rm -f "$marker"  # only the mark left by the answer to this request counts
+
+wait_until "$timeout" handoff_ready || fail "no handoff, or no finished answer, within ${timeout}s ($file); not clearing"
+
+say "/clear"
+sleep 3
+say "Read the handoff in $file and carry on from there."
+echo "$file"

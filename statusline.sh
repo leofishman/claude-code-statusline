@@ -87,7 +87,7 @@ parts = []
 # --- folder (cwd with ~, shortened if too long) ---
 cwd = d.get("cwd") or d.get("workspace", {}).get("current_dir") or os.getcwd()
 home = os.path.expanduser("~")
-if cwd.startswith(home):
+if cwd == home or cwd.startswith(home + "/"):
     cwd = "~" + cwd[len(home):]
 if len(cwd) > 28:
     segs = cwd.split("/")
@@ -130,6 +130,23 @@ if pct is not None:
     col = ctx_color(used_tok, yellow, red)
     tok_str = f" {human(used_tok)}/{human(size)}" if used_tok is not None else ""
     parts.append(f"{DIM}ctx{RESET} {ctx_bar(pct, col)} {col}{pct:.0f}%{RESET}{DIM}{tok_str}{RESET}")
+    # Optional export for qd-stack's qd-ctx-hook: when QD_CTX_DIR is set and the
+    # session runs in tmux, leave this session's context and red threshold there,
+    # so a Stop hook can clear the session past it. Off unless QD_CTX_DIR is set.
+    cdir = os.environ.get("QD_CTX_DIR")
+    sid = "".join(c for c in str(d.get("session_id") or "") if c.isalnum() or c in "-_")
+    if cdir and os.environ.get("TMUX_PANE") and sid and used_tok is not None:
+        try:
+            os.makedirs(cdir, exist_ok=True)
+            tmp = os.path.join(cdir, f".{sid}.tmp")
+            with open(tmp, "w") as f:
+                json.dump({"session_id": sid, "pane": os.environ["TMUX_PANE"],
+                           "used_tokens": int(used_tok), "red_tokens": red,
+                           "used_percentage": pct, "model": (d.get("model") or {}).get("id"),
+                           "at": int(time.time())}, f)
+            os.replace(tmp, os.path.join(cdir, sid + ".json"))
+        except Exception:
+            pass
 
 # --- session cost (+ lines added/removed) ---
 cost_d = d.get("cost") or {}
@@ -162,7 +179,7 @@ for key, label in (("five_hour", "5h"), ("seven_day", "7d")):
             r = f"{reset_in(ts)} ({time.strftime('%H:%M', lt)})"
         else:
             # long window: weekday and time instead of a 100h+ countdown
-            r = f"{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][lt.tm_wday]} {time.strftime('%H:%M', lt)}"
+            r = time.strftime('%a %H:%M', lt)
     seg = f"{label} {wp:.0f}%"
     if r:
         seg += f" {DIM}↻ {r}{RESET}"

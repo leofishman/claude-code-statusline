@@ -4,7 +4,7 @@
 ![Python 3](https://img.shields.io/badge/parses%20with-python3-3776AB?logo=python&logoColor=white)
 [![For Claude Code](https://img.shields.io/badge/for-Claude%20Code-D97757?logo=anthropic&logoColor=white)](https://claude.com/claude-code)
 ![Status: active](https://img.shields.io/badge/status-active-2EA44F)
-![License: not set](https://img.shields.io/badge/license-not%20set-lightgrey)
+[![License: Unlicense](https://img.shields.io/badge/license-Unlicense-blue)](./UNLICENSE)
 
 A compact, information-dense status line for [Claude Code](https://claude.com/claude-code) that focuses on the two things that actually matter while you work: **how full your context window is** and **how much of your plan you've used**.
 
@@ -89,6 +89,14 @@ Claude Code pipes a JSON object to the status-line command on stdin. The fields 
 - `context_window.used_percentage`, `context_window.context_window_size`, `context_window.current_usage`
 - `cost.total_cost_usd`, `cost.total_lines_added`, `cost.total_lines_removed`
 - `rate_limits.five_hour.{used_percentage,resets_at}`, `rate_limits.seven_day.{…}`
+
+## Optional: context export for qd-stack
+
+When `QD_CTX_DIR` is set and Claude Code runs inside tmux, the script also writes
+`$QD_CTX_DIR/<session_id>.json` with the tokens in context and the model's red
+threshold. [qd-stack](https://github.com/leofishman/qd-stack)'s `qd-ctx-hook`
+reads it to clear a session that grows past the threshold. Without
+`QD_CTX_DIR` nothing is written.
 
 ## License
 

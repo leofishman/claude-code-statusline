@@ -174,12 +174,14 @@ for key, label in (("five_hour", "5h"), ("seven_day", "7d")):
         lt = time.localtime(int(ts))
         if delta <= 0:
             r = "done"
-        elif key == "five_hour":
+        else:
             # countdown plus the local clock time of the reset
             r = f"{reset_in(ts)} ({time.strftime('%H:%M', lt)})"
-        else:
-            # long window: weekday and time instead of a 100h+ countdown
-            r = time.strftime('%a %H:%M', lt)
+    if key == "seven_day":
+        # the weekly reset is always the same day and time: show how much of
+        # the week is used instead, as a bar like the context one
+        plan_bits.append(f"{label} {ctx_bar(wp, by_pct(wp))} {by_pct(wp)}{wp:.0f}%{RESET}")
+        continue
     seg = f"{label} {wp:.0f}%"
     if r:
         seg += f" {DIM}↻ {r}{RESET}"

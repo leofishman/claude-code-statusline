@@ -110,5 +110,6 @@ easy to tell from one on a laptop. Optional variables:
 
 - `QD_HOST_LABEL`: text shown instead of the hostname.
 - `QD_HOST_COLOR`: `red`, `green`, `yellow`, `blue`, `magenta` (default), `cyan`,
-  `white`, or a raw SGR code such as `1;31`.
+  `white`, `gray` (also `grey` or `brightblack`, the name tmux uses for the pane
+  border), or a raw SGR code such as `1;31`.
 - `QD_ROLE`: shown dimmed after the host, e.g. `[staging,llm]`.

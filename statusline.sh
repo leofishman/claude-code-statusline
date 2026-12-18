@@ -86,10 +86,12 @@ parts = []
 
 # --- host (+ roles): which machine this session runs on ---
 # QD_HOST_LABEL overrides the short hostname; QD_HOST_COLOR picks its color
-# (red, green, yellow, blue, magenta, cyan, white, or a raw SGR such as 1;31),
+# (red, green, yellow, blue, magenta, cyan, white, gray, or a raw SGR such as
+# 1;31; brightblack is the gray tmux also understands for the pane border),
 # so each machine can be told apart at a glance. QD_ROLE is shown after it.
 COLORS = {"red": "1;31", "green": "1;32", "yellow": "1;33", "blue": "1;34",
-          "magenta": "1;35", "cyan": "1;36", "white": "1;37"}
+          "magenta": "1;35", "cyan": "1;36", "white": "1;37",
+          "gray": "1;90", "grey": "1;90", "brightblack": "1;90"}
 host = os.environ.get("QD_HOST_LABEL") or os.uname().nodename.split(".")[0]
 hc = os.environ.get("QD_HOST_COLOR", "magenta").strip().lower()
 hc = COLORS.get(hc, hc if hc.replace(";", "").isdigit() else "1;35")

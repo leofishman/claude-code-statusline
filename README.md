@@ -102,3 +102,13 @@ reads it to clear a session that grows past the threshold. Without
 ## License
 
 [Unlicense](./UNLICENSE) — public domain. Do whatever you want with it.
+
+## Host
+
+The line starts with the machine's short hostname, so a session on a server is
+easy to tell from one on a laptop. Optional variables:
+
+- `QD_HOST_LABEL`: text shown instead of the hostname.
+- `QD_HOST_COLOR`: `red`, `green`, `yellow`, `blue`, `magenta` (default), `cyan`,
+  `white`, or a raw SGR code such as `1;31`.
+- `QD_ROLE`: shown dimmed after the host, e.g. `[staging,llm]`.
